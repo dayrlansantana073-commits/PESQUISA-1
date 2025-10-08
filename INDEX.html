@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafio da Probabilidade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .perspective {
+            perspective: 1200px;
+        }
+        .dice {
+            transform-style: preserve-3d;
+            transition: transform 1s;
+        }
+        .face {
+            backface-visibility: hidden;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+            padding: 0.75rem;
+            display: flex;
+        }
+        /* Rotações para cada face do dado */
+        .dice-1 { transform: rotateX(0deg) rotateY(0deg); }
+        .dice-2 { transform: rotateX(90deg); }
+        .dice-3 { transform: rotateY(-90deg); }
+        .dice-4 { transform: rotateY(90deg); }
+        .dice-5 { transform: rotateX(-90deg); }
+        .dice-6 { transform: rotateY(180deg); }
+
+        .pip {
+            display: block;
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 9999px;
+            background-color: #1f2937; /* slate-800 */
+        }
+        .face .column {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            width: 100%;
+        }
+
+        .tile-answered {
+            position: relative; 
+            cursor: not-allowed !important;
+            filter: brightness(60%); /* Escurece a ficha para indicar que foi usada */
+        }
+        
+        /* Estilo para o ícone de visto que será inserido via JS */
+        .checkmark-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%;
+            height: 60%;
+            z-index: 10;
+        }
+        
+        .timer-bar-inner {
+            transition: width 1s linear;
+        }
+
+        /* --- Estilos para o Tabuleiro 3D --- */
+        #board-container {
+            perspective: 1000px;
+            padding-top: 1rem; /* Aproxima o tabuleiro do painel */
+            padding-bottom: 2rem;
+        }
+        #board {
+            transform: rotateX(45deg); /* Deixa o tabuleiro mais em pé */
+            transform-style: preserve-3d;
+            box-shadow: 0 35px 50px -15px rgba(0,0,0,0.5);
+        }
+        .board-frame {
+            background: linear-gradient(145deg, #a98055, #6f4f28); /* Textura de madeira */
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        .tile { /* Adiciona um leve relevo a todas as fichas */
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.4), inset 0 -1px 2px rgba(0,0,0,0.3);
+        }
+
+    </style>
+</head>
+<body class="bg-slate-900 text-white flex items-center justify-center min-h-screen p-4">
+
+    <!-- Tela Inicial -->
+    <div id="start-screen" class="w-full max-w-2xl mx-auto bg-slate-800 p-8 rounded-2xl shadow-lg flex flex-col gap-6 text-center">
+        <h1 class="text-4xl font-bold text-cyan-400">Desafio da Probabilidade</h1>
+        <div class="text-left bg-slate-700 p-4 rounded-lg space-y-3">
+            <h2 class="text-2xl font-semibold mb-3 text-center">Regras do Jogo</h2>
+            <p><strong>🏆 Objetivo:</strong> Ser o primeiro a atingir <strong>20 pontos</strong> ou encontrar a <strong>casa premiada secreta</strong>!</p>
+            <div>
+                <strong>🎲 Como Jogar:</strong>
+                <ul class="list-disc list-inside ml-4">
+                    <li>Na sua vez, lance os dados para sortear uma casa (linha e coluna).</li>
+                    <li>Clique na casa sorteada para revelar a pergunta.</li>
+                    <li>Responda em até 40 segundos!</li>
+                </ul>
+            </div>
+            <div>
+                <strong>⭐ Pontuação:</strong>
+                <ul class="list-disc list-inside ml-4">
+                    <li><span class="font-bold text-pink-400">Rosa:</span> 4 pontos</li>
+                    <li><span class="font-bold text-yellow-400">Amarelo:</span> 3 pontos</li>
+                    <li><span class="font-bold text-green-400">Verde:</span> 2 pontos</li>
+                    <li><span class="font-bold text-red-400">Vermelho:</span> 1 ponto</li>
+                </ul>
+            </div>
+             <p><strong>⚠️ Atenção:</strong> Se errar ou o tempo acabar, a vez passa e a ficha volta ao tabuleiro. Se cair em uma casa já respondida, jogue de novo.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="player1-name" class="block mb-2 font-semibold">Nome do Jogador 1</label>
+                <input type="text" id="player1-name" class="w-full bg-slate-900 text-white p-2 rounded-md border border-slate-600 focus:ring-2 focus:ring-cyan-500 focus:outline-none" placeholder="Jogador 1">
+            </div>
+            <div>
+                <label for="player2-name" class="block mb-2 font-semibold">Nome do Jogador 2</label>
+                <input type="text" id="player2-name" class="w-full bg-slate-900 text-white p-2 rounded-md border border-slate-600 focus:ring-2 focus:ring-cyan-500 focus:outline-none" placeholder="Jogador 2">
+            </div>
+        </div>
+        <button id="start-button" class="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-4 rounded-lg text-xl transition duration-200">
+            Iniciar Jogo
+        </button>
+    </div>
+
+    <div id="game-container" class="hidden w-full max-w-3xl mx-auto flex flex-col gap-4">
+        
+        <!-- Painel de Controle e Informações -->
+        <div class="w-full bg-slate-800 p-6 rounded-2xl shadow-lg flex flex-col gap-6">
+            <h1 class="text-3xl font-bold text-center text-cyan-400">Desafio da Probabilidade</h1>
+            
+            <div class="bg-slate-700 p-4 rounded-lg text-center">
+                <h2 class="text-lg font-semibold mb-2">Placar</h2>
+                <div class="flex justify-around text-xl">
+                    <div><span id="player1-name-display" class="font-bold text-yellow-400">Jogador 1</span>: <span id="player1-score" class="font-bold text-yellow-400">0</span></div>
+                    <div><span id="player2-name-display" class="font-bold text-green-400">Jogador 2</span>: <span id="player2-score" class="font-bold text-green-400">0</span></div>
+                </div>
+            </div>
+
+            <div id="turn-indicator" class="bg-slate-700 p-4 rounded-lg text-center text-xl font-bold transition-all duration-300">
+                Vez do Jogador 1
+            </div>
+
+            <div class="text-center space-y-4">
+                <div class="flex justify-center gap-6 h-24 perspective">
+                    <!-- Dados com Pips -->
+                    <div id="dice1" class="dice w-24 h-24 relative" style="transform: rotateX(-20deg) rotateY(30deg);">
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(0deg) translateZ(3rem); justify-content: center; align-items: center;"><span class="pip"></span></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateX(-90deg) translateZ(3rem); justify-content: space-between;"><span class="pip"></span><span class="pip" style="align-self: flex-end;"></span></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(90deg) translateZ(3rem); justify-content: space-between;"><span class="pip"></span><span class="pip" style="align-self: center;"></span><span class="pip" style="align-self: flex-end;"></span></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(-90deg) translateZ(3rem); justify-content: space-between;"><div class="column"><span class="pip"></span><span class="pip"></span></div><div class="column"><span class="pip"></span><span class="pip"></span></div></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateX(90deg) translateZ(3rem); justify-content: space-between;"><div class="column"><span class="pip"></span><span class="pip"></span></div><div class="column" style="justify-content: center;"><span class="pip"></span></div><div class="column"><span class="pip"></span><span class="pip"></span></div></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(180deg) translateZ(3rem); justify-content: space-between;"><div class="column"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div><div class="column"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div></div>
+                    </div>
+                     <div id="dice2" class="dice w-24 h-24 relative" style="transform: rotateX(20deg) rotateY(-30deg);">
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(0deg) translateZ(3rem); justify-content: center; align-items: center;"><span class="pip"></span></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateX(-90deg) translateZ(3rem); justify-content: space-between;"><span class="pip"></span><span class="pip" style="align-self: flex-end;"></span></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(90deg) translateZ(3rem); justify-content: space-between;"><span class="pip"></span><span class="pip" style="align-self: center;"></span><span class="pip" style="align-self: flex-end;"></span></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(-90deg) translateZ(3rem); justify-content: space-between;"><div class="column"><span class="pip"></span><span class="pip"></span></div><div class="column"><span class="pip"></span><span class="pip"></span></div></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateX(90deg) translateZ(3rem); justify-content: space-between;"><div class="column"><span class="pip"></span><span class="pip"></span></div><div class="column" style="justify-content: center;"><span class="pip"></span></div><div class="column"><span class="pip"></span><span class="pip"></span></div></div>
+                        <div class="face absolute w-full h-full bg-white border border-slate-300 rounded-lg" style="transform: rotateY(180deg) translateZ(3rem); justify-content: space-between;"><div class="column"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div><div class="column"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div></div>
+                    </div>
+                </div>
+                <div id="dice-result" class="h-6 text-lg">Linha: -, Coluna: -</div>
+                <button id="roll-button" class="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-4 rounded-lg text-xl transition duration-200">
+                    Lançar para Linha
+                </button>
+            </div>
+            <div id="message-area" class="text-center text-lg h-12"></div>
+            <button id="restart-button" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg mt-auto">
+                Reiniciar Jogo
+            </button>
+        </div>
+
+        <!-- Tabuleiro do Jogo -->
+        <div id="board-container" class="w-full flex justify-center items-center">
+            <div id="board" class="w-full max-w-lg aspect-square grid grid-cols-8 gap-1 bg-slate-900 p-3 rounded-2xl shadow-lg">
+                <!-- As casas do tabuleiro serão geradas pelo JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Pergunta -->
+    <div id="question-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
+        <div class="bg-slate-800 rounded-2xl p-8 shadow-xl w-full max-w-2xl text-center relative transform transition-all duration-300 scale-95 opacity-0">
+            <div id="timer" class="absolute top-4 right-4 text-2xl font-bold"></div>
+            <div class="w-full bg-slate-700 rounded-full h-2.5 mb-4">
+                <div id="timer-bar" class="bg-cyan-400 h-2.5 rounded-full timer-bar-inner"></div>
+            </div>
+            <div id="tile-info" class="mb-4 text-lg font-semibold"></div>
+            <h3 id="question-text" class="text-2xl mb-6 font-semibold"></h3>
+            <div id="answers-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Botões de resposta gerados pelo JavaScript -->
+            </div>
+            <div id="feedback-message" class="mt-6 text-2xl font-bold h-8"></div>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    // --- CONFIGURAÇÃO E ESTADO DO JOGO ---
+    const COLORS = {
+        'R': { name: 'vermelho', class: 'bg-red-500', points: 1 },
+        'V': { name: 'verde', class: 'bg-green-500', points: 2 },
+        'A': { name: 'amarelo', class: 'bg-yellow-500', points: 3 },
+        'P': { name: 'rosa', class: 'bg-pink-500', points: 4 },
+        'N': { name: 'neutro', class: 'bg-slate-700', points: 0 }
+    };
+
+    const BOARD_LAYOUT = [
+        ['N', 'N', 'N', 'N', 'N', 'N', 'N', 'N'],
+        ['N', 'R', 'V', 'A', 'A', 'V', 'R', 'N'],
+        ['N', 'V', 'P', 'R', 'R', 'P', 'V', 'N'],
+        ['N', 'A', 'R', 'V', 'V', 'R', 'A', 'N'],
+        ['N', 'A', 'R', 'V', 'V', 'R', 'A', 'N'],
+        ['N', 'V', 'P', 'R', 'R', 'P', 'V', 'N'],
+        ['N', 'R', 'V', 'A', 'A', 'V', 'R', 'N'],
+        ['N', 'N', 'N', 'N', 'N', 'N', 'N', 'N'],
+    ];
+
+    const questions = [
+        { q: "Ao jogar uma moeda, qual a probabilidade de sair 'cara'?", o: ["25%", "50%", "75%", "100%"], a: 1 },
+        { q: "Ao jogar um dado de 6 lados, qual a probabilidade de sair o número 4?", o: ["1/3", "1/5", "1/6", "4/6"], a: 2 },
+        { q: "Ao jogar um dado de 6 lados, qual a probabilidade de sair um número par?", o: ["1/6", "2/6", "3/6 (1/2)", "4/6"], a: 2 },
+        { q: "De um baralho de 52 cartas, qual a probabilidade de tirar um Ás (A)?", o: ["1/52", "4/52 (1/13)", "13/52", "2/52"], a: 1 },
+        { q: "De um baralho de 52 cartas, qual a probabilidade de tirar uma carta de Copas (♥)?", o: ["4/52", "1/52", "26/52", "13/52 (1/4)"], a: 3 },
+        { q: "Uma sacola contém 3 bolas vermelhas e 5 azuis. Qual a probabilidade de tirar uma bola vermelha?", o: ["3/5", "3/8", "5/8", "1/3"], a: 1 },
+        { q: "Um evento que é garantido que vai acontecer tem probabilidade de:", o: ["0", "0.5", "1", "100"], a: 2 },
+        { q: "Um evento impossível de acontecer tem probabilidade de:", o: ["0", "0.5", "1", "-1"], a: 0 },
+        { q: "Se a previsão do tempo diz que há 70% de chance de chuva, qual a chance de NÃO chover?", o: ["70%", "100%", "0%", "30%"], a: 3 },
+        { q: "Ao jogar duas moedas, qual a probabilidade de ambas saírem 'cara'?", o: ["1/2", "1/3", "1/4", "2/4"], a: 2 },
+        { q: "Ao jogar um dado de 6 lados, qual a probabilidade de NÃO sair o número 6?", o: ["1/6", "6/6", "5/6", "4/6"], a: 2 },
+        { q: "Qual a probabilidade de escolher aleatoriamente a letra 'A' do alfabeto (26 letras)?", o: ["1/26", "5/26", "1/5", "1/20"], a: 0 },
+        { q: "Uma sacola contém 2 bolas verdes e 6 azuis. Qual a probabilidade de tirar uma bola azul?", o: ["2/8", "2/6", "6/8 (3/4)", "6/2"], a: 2 },
+        { q: "Uma roleta tem 4 cores iguais. Qual a probabilidade de parar no azul?", o: ["1/2", "1/3", "1/4", "1/5"], a: 2 },
+        { q: "Qual a probabilidade de escolher um dia da semana que começa com a letra 'S'?", o: ["2/7", "3/7", "1/7", "5/7"], a: 1 },
+        { q: "Qual a probabilidade de escolher um mês que começa com 'J'?", o: ["1/12", "2/12", "3/12 (1/4)", "4/12"], a: 2 },
+        { q: "Ao jogar um dado de 6 lados, qual a probabilidade de sair um número MAIOR que 4?", o: ["1/6", "2/6 (1/3)", "3/6", "4/6"], a: 1 },
+        { q: "Ao jogar duas moedas, qual a prob. de sair uma 'cara' e uma 'coroa'?", o: ["1/4", "2/4 (1/2)", "3/4", "1"], a: 1 },
+        { q: "De um baralho de 52 cartas, qual a probabilidade de tirar uma carta preta (♣/♠)?", o: ["13/52", "26/52 (1/2)", "4/52", "39/52"], a: 1 },
+        { q: "Ao jogar um dado de 6 lados, qual a probabilidade de sair um número MENOR que 3?", o: ["1/6", "2/6 (1/3)", "3/6", "4/6"], a: 1 },
+        { q: "Qual a probabilidade de tirar uma carta com figura (Valete J, Dama Q, Rei K) de um baralho de 52 cartas?", o: ["3/52", "4/52", "12/52 (3/13)", "16/52"], a: 2 },
+        { q: "Ao jogar dois dados de 6 lados, qual a probabilidade da soma ser 2 (1+1)?", o: ["1/36", "2/36", "1/6", "1/12"], a: 0 },
+        { q: "Ao jogar dois dados de 6 lados, qual a probabilidade da soma ser 12 (6+6)?", o: ["1/36", "2/36", "1/6", "6/36"], a: 0 },
+        { q: "Ao jogar um dado de 6 lados, qual a probabilidade de sair o número 7?", o: ["1/6", "1/7", "0", "1"], a: 2 },
+        { q: "De um baralho de 52 cartas, qual a probabilidade de tirar a Dama de Copas (Q♥)?", o: ["1/52", "4/52", "13/52", "2/52"], a: 0 },
+        { q: "Uma sacola tem 2 bolas vermelhas, 3 azuis e 5 verdes. Qual a prob. de NÃO tirar uma bola vermelha?", o: ["2/10", "3/10", "5/10", "8/10"], a: 3 },
+    ];
+    
+    let gameState;
+
+    // --- ELEMENTOS DO DOM ---
+    const startScreen = document.getElementById('start-screen');
+    const startButton = document.getElementById('start-button');
+    const player1NameInput = document.getElementById('player1-name');
+    const player2NameInput = document.getElementById('player2-name');
+    const gameContainer = document.getElementById('game-container');
+    const player1NameDisplay = document.getElementById('player1-name-display');
+    const player2NameDisplay = document.getElementById('player2-name-display');
+
+    const boardElement = document.getElementById('board');
+    const p1ScoreElem = document.getElementById('player1-score');
+    const p2ScoreElem = document.getElementById('player2-score');
+    const turnIndicator = document.getElementById('turn-indicator');
+    const rollButton = document.getElementById('roll-button');
+    const restartButton = document.getElementById('restart-button');
+    const dice1Elem = document.getElementById('dice1');
+    const dice2Elem = document.getElementById('dice2');
+    const diceResultElem = document.getElementById('dice-result');
+    const messageArea = document.getElementById('message-area');
+    const modal = document.getElementById('question-modal');
+    const modalContent = modal.querySelector('div');
+    const questionText = document.getElementById('question-text');
+    const answersGrid = document.getElementById('answers-grid');
+    const feedbackMessage = document.getElementById('feedback-message');
+    const timerDisplay = document.getElementById('timer');
+    const timerBar = document.getElementById('timer-bar');
+    const tileInfo = document.getElementById('tile-info');
+
+    // --- FUNÇÕES DO JOGO ---
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function initGame() {
+        const p1Name = player1NameInput.value.trim() || 'Jogador 1';
+        const p2Name = player2NameInput.value.trim() || 'Jogador 2';
+
+        gameState = {
+            players: { 1: p1Name, 2: p2Name },
+            currentPlayer: 1,
+            scores: { 1: 0, 2: 0 },
+            boardData: [],
+            timerInterval: null,
+            gameActive: true,
+            tilesAnswered: 0,
+            rollState: 'row', // 'row' or 'col'
+            currentRowRoll: null
+        };
+        
+        player1NameDisplay.textContent = p1Name;
+        player2NameDisplay.textContent = p2Name;
+
+        let shuffledQuestions = [...questions, ...questions, ...questions]; // Garante perguntas suficientes
+        shuffleArray(shuffledQuestions);
+
+        boardElement.innerHTML = '';
+        for (let row = 0; row < 8; row++) {
+            gameState.boardData[row] = [];
+            for (let col = 0; col < 8; col++) {
+                const tileCode = BOARD_LAYOUT[row][col];
+                const colorInfo = COLORS[tileCode];
+                
+                const tile = document.createElement('div');
+                tile.dataset.row = row;
+                tile.dataset.col = col;
+                tile.classList.add('w-full', 'h-full', 'rounded-md', 'transition-transform', 'duration-200', 'flex', 'items-center', 'justify-center', 'tile', colorInfo.class);
+                
+                let tileData;
+                if(colorInfo.points > 0) {
+                    tile.classList.add('hover:scale-105', 'hover:shadow-lg');
+                    tileData = {
+                        color: colorInfo,
+                        question: shuffledQuestions.pop(),
+                        answered: false
+                    };
+                } else {
+                    tile.classList.add('cursor-not-allowed', 'board-frame');
+                    tileData = { color: colorInfo, answered: true };
+                }
+
+                gameState.boardData[row][col] = tileData;
+                boardElement.appendChild(tile);
+            }
+        }
+        updateUI();
+        resetRollState();
+    }
+
+    function updateUI() {
+        p1ScoreElem.textContent = gameState.scores[1];
+        p2ScoreElem.textContent = gameState.scores[2];
+        
+        const currentPlayerName = gameState.players[gameState.currentPlayer];
+        turnIndicator.textContent = `Vez de ${currentPlayerName}`;
+        if (gameState.currentPlayer === 1) {
+            turnIndicator.classList.remove('bg-green-700');
+            turnIndicator.classList.add('bg-yellow-700');
+        } else {
+            turnIndicator.classList.remove('bg-yellow-700');
+            turnIndicator.classList.add('bg-green-700');
+        }
+    }
+
+    function resetRollState() {
+        gameState.rollState = 'row';
+        gameState.currentRowRoll = null;
+        rollButton.textContent = 'Lançar para Linha';
+        rollButton.disabled = false;
+        diceResultElem.textContent = 'Linha: -, Coluna: -';
+        messageArea.textContent = 'Lance o dado para a linha!';
+
+        // Reset visual dos dados para a posição inicial inclinada
+        dice1Elem.className = 'dice w-24 h-24 relative';
+        dice2Elem.className = 'dice w-24 h-24 relative';
+        dice1Elem.style.transform = 'rotateX(-20deg) rotateY(30deg)';
+        dice2Elem.style.transform = 'rotateX(20deg) rotateY(-30deg)';
+    }
+    
+    function rollDice() {
+        if (!gameState.gameActive) return;
+        rollButton.disabled = true;
+        
+        const roll = Math.ceil(Math.random() * 6);
+        const diceRotations = {
+            1: 'dice-1', 2: 'dice-2', 3: 'dice-3',
+            4: 'dice-4', 5: 'dice-5', 6: 'dice-6'
+        };
+
+        const randomSpinsX = Math.floor(Math.random() * 4 + 2) * 360;
+        const randomSpinsY = Math.floor(Math.random() * 4 + 2) * 360;
+        const targetDice = (gameState.rollState === 'row') ? dice1Elem : dice2Elem;
+
+        // Aplica o giro aleatório
+        targetDice.style.transform = `rotateX(${randomSpinsX}deg) rotateY(${randomSpinsY}deg)`;
+
+        setTimeout(() => {
+            // Para o giro e mostra o resultado
+            targetDice.className = 'dice w-24 h-24 relative'; // Limpa classes de giro anteriores
+            targetDice.style.transform = null; // Limpa o estilo inline para a classe assumir
+            targetDice.classList.add(diceRotations[roll]);
+
+            if (gameState.rollState === 'row') {
+                gameState.currentRowRoll = roll;
+                gameState.rollState = 'col';
+                diceResultElem.textContent = `Linha: ${roll}, Coluna: -`;
+                rollButton.textContent = 'Lançar para Coluna';
+                rollButton.disabled = false;
+                messageArea.textContent = 'Agora lance para a coluna!';
+            } else { // rollState === 'col'
+                diceResultElem.textContent = `Linha: ${gameState.currentRowRoll}, Coluna: ${roll}`;
+                setTimeout(() => {
+                    handleTileSelection(gameState.currentRowRoll, roll);
+                }, 1000);
+            }
+        }, 1000);
+    }
+
+    function handleTileSelection(row, col) {
+        const tileData = gameState.boardData[row][col];
+        const tileElement = boardElement.querySelector(`[data-row='${row}'][data-col='${col}']`);
+
+        if (tileData.answered) {
+            messageArea.textContent = 'Casa já respondida! Jogue de novo.';
+            resetRollState();
+        } else {
+            messageArea.textContent = `Casa (${row}, ${col}) selecionada! Clique nela para responder.`;
+            rollButton.disabled = true; // Impede novas jogadas até a pergunta ser respondida
+
+            tileElement.classList.add('ring-4', 'ring-cyan-400', 'scale-110', 'relative', 'z-10', 'cursor-pointer');
+            
+            const handleTileClick = () => {
+                tileElement.classList.add('cursor-default'); 
+                showQuestion(tileData, tileElement);
+            };
+
+            tileElement.addEventListener('click', handleTileClick, { once: true });
+        }
+    }
+
+    function showQuestion(tileData, tileElement) {
+        const { question, color } = tileData;
+        const textColorClass = color.class.replace('bg-', 'text-');
+        
+        questionText.textContent = question.q;
+        tileInfo.innerHTML = `Ficha <span class="font-bold capitalize ${textColorClass}">${color.name}</span> - Vale <span class="font-bold ${textColorClass}">${color.points}</span> pontos`;
+
+        answersGrid.innerHTML = '';
+        feedbackMessage.textContent = '';
+        
+        question.o.forEach((option, index) => {
+            const button = document.createElement('button');
+            button.textContent = option;
+            button.classList.add('bg-slate-700', 'hover:bg-cyan-600', 'text-white', 'font-semibold', 'py-3', 'px-4', 'rounded-lg', 'transition', 'duration-200');
+            button.onclick = () => handleAnswer(index, question.a, tileData, tileElement);
+            answersGrid.appendChild(button);
+        });
+
+        modal.classList.remove('hidden');
+        setTimeout(() => modalContent.classList.remove('scale-95', 'opacity-0'), 10);
+        
+        startTimer(tileData, tileElement);
+    }
+    
+    function startTimer(tileData, tileElement) {
+        let timeLeft = 40;
+        timerBar.style.width = '100%';
+        
+        timerDisplay.textContent = timeLeft;
+        gameState.timerInterval = setInterval(() => {
+            timeLeft--;
+            timerDisplay.textContent = timeLeft;
+            timerBar.style.width = `${(timeLeft / 40) * 100}%`;
+            if (timeLeft <= 0) {
+                handleAnswer(-1, tileData.question.a, tileData, tileElement); 
+            }
+        }, 1000);
+    }
+
+    function handleAnswer(selectedIndex, correctIndex, tileData, tileElement) {
+        clearInterval(gameState.timerInterval);
+        
+        Array.from(answersGrid.children).forEach(btn => btn.disabled = true);
+        
+        const correct = selectedIndex === correctIndex;
+        let gameWon = false;
+
+        if (correct) {
+            const points = tileData.color.points;
+            gameState.scores[gameState.currentPlayer] += points;
+            tileData.answered = true;
+            gameState.tilesAnswered++;
+            tileElement.classList.add('tile-answered');
+            tileElement.classList.remove('hover:scale-105', 'hover:shadow-lg', 'cursor-pointer');
+            
+            tileElement.innerHTML = `
+                <svg class="checkmark-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            `;
+
+            feedbackMessage.classList.add('text-green-400');
+            feedbackMessage.classList.remove('text-red-400');
+
+            const currentRow = parseInt(tileElement.dataset.row, 10);
+            const currentCol = parseInt(tileElement.dataset.col, 10);
+            const winnerName = gameState.players[gameState.currentPlayer];
+
+            if (currentRow === 5 && currentCol === 5) {
+                feedbackMessage.textContent = `Casa Premiada! ${winnerName} venceu!`;
+                gameWon = true;
+            } else if (gameState.scores[gameState.currentPlayer] >= 20) {
+                feedbackMessage.textContent = `Correto! Você atingiu ${gameState.scores[gameState.currentPlayer]} pontos e venceu!`;
+                gameWon = true;
+            } else {
+                feedbackMessage.textContent = `Correto! +${points} pontos!`;
+            }
+        } else {
+            feedbackMessage.textContent = selectedIndex === -1 ? 'Tempo Esgotado!' : 'Incorreto!';
+            feedbackMessage.classList.add('text-red-400');
+            feedbackMessage.classList.remove('text-green-400');
+        }
+
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            tileElement.classList.remove('ring-4', 'ring-cyan-400', 'scale-110', 'relative', 'z-10', 'cursor-pointer');
+            
+            if (gameWon) {
+                endGame(true);
+            } else if (gameState.tilesAnswered >= 36) {
+                endGame(false);
+            } else {
+                switchPlayer();
+            }
+        }, 2500);
+    }
+    
+    function switchPlayer() {
+        gameState.currentPlayer = gameState.currentPlayer === 1 ? 2 : 1;
+        updateUI();
+        resetRollState();
+    }
+
+    function endGame(winnerDeclared) {
+        gameState.gameActive = false;
+        rollButton.disabled = true;
+        let winnerMessage;
+        const p1Name = gameState.players[1];
+        const p2Name = gameState.players[2];
+        const p1Score = gameState.scores[1];
+        const p2Score = gameState.scores[2];
+
+        if (winnerDeclared) {
+            const winnerName = gameState.players[gameState.currentPlayer];
+            winnerMessage = `${winnerName} vence! Parabéns!`;
+        } else if (p1Score > p2Score) {
+            winnerMessage = `${p1Name} vence com ${p1Score} pontos!`;
+        } else if (p2Score > p1Score) {
+            winnerMessage = `${p2Name} vence com ${p2Score} pontos!`;
+        } else {
+            winnerMessage = `É um empate com ${p1Score} pontos!`;
+        }
+        messageArea.textContent = `Fim de jogo! ${winnerMessage}`;
+    }
+
+    // --- EVENT LISTENERS ---
+    startButton.addEventListener('click', () => {
+        startScreen.classList.add('hidden');
+        gameContainer.classList.remove('hidden');
+        initGame();
+    });
+    rollButton.addEventListener('click', rollDice);
+    restartButton.addEventListener('click', () => {
+        // Reiniciar recarrega a página para a tela de início
+        window.location.reload();
+    });
+
+});
+</script>
+
+</body>
+</html>
+
